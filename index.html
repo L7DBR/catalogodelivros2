@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biblioteca SENAI - Catálogo Simplificado</title>
+    <style>
+        /* --- CONFIGURAÇÕES VISUAIS (CSS) --- */
+        :root {
+            --primary: #00529b; /* Azul SENAI */
+            --secondary: #363636;
+            --background: #f4f6f9;
+            --white: #ffffff;
+            --whatsapp: #25D366; /* Verde Zap */
+        }
+
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        
+        body { margin: 0; background-color: var(--background); color: var(--secondary); }
+
+        /* Cabeçalho */
+        header {
+            background-color: var(--primary);
+            color: var(--white);
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        /* Barra de Pesquisa */
+        .search-container {
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 0 15px;
+        }
+
+        #search-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
+        }
+        #search-input:focus { border-color: var(--primary); }
+
+        /* Grid de Livros */
+        main {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 15px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); /* Responsivo automático */
+            gap: 20px;
+        }
+
+        /* Cartão do Livro */
+        .card {
+            background: var(--white);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card:hover { transform: translateY(-5px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+
+        .card-img {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            background-color: #eee;
+        }
+
+        /* Wrapper da imagem para permitir legenda sobreposta */
+        .card-img-wrapper { position: relative; width: 100%; height: 200px; overflow: hidden; }
+        .card-img-wrapper img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .cover-caption {
+            position: absolute;
+            left: 0; right: 0; bottom: 0;
+            background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.55) 100%);
+            color: #fff;
+            padding: 10px;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            align-items: center;
+        }
+        .cover-caption .author { font-weight: 400; font-size: 0.9em; opacity: 0.95; }
+        
+        .card-body { padding: 15px; flex-grow: 1; display: flex; flex-direction: column; }
+        
+        .card-title { margin: 0 0 5px; font-size: 1.1em; color: var(--primary); }
+        .card-author { margin: 0 0 15px; font-size: 0.9em; color: #666; font-style: italic; }
+        
+        /* Botões */
+        .btn-group { margin-top: auto; display: grid; gap: 8px; }
+
+        .btn {
+            border: none;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            text-align: center;
+            text-decoration: none;
+            display: block;
+            transition: opacity 0.2s;
+        }
+        .btn:hover { opacity: 0.9; }
+
+        .btn-info { background-color: #e2e8f0; color: var(--primary); }
+        .btn-zap { background-color: var(--whatsapp); color: var(--white); }
+
+        /* Modal (Janela de Detalhes) */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none; /* Oculto por padrão */
+            justify-content: center; align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: var(--white);
+            padding: 25px;
+            border-radius: 10px;
+            max-width: 500px;
+            width: 90%;
+            position: relative;
+        }
+
+        .close-modal {
+            position: absolute; top: 10px; right: 15px;
+            font-size: 24px; cursor: pointer; color: #999;
+        }
+
+        .modal-desc { line-height: 1.6; color: #444; margin: 15px 0; }
+        
+        /* Rodapé */
+        footer { text-align: center; padding: 20px; color: #999; font-size: 0.8em; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>📚 Catálogo SENAI</h1>
+    </header>
+
+    <div class="search-container">
+        <input type="text" id="search-input" placeholder="Pesquisar por título ou autor...">
+    </div>
+
+    <main id="book-grid">
+        </main>
+
+    <div id="modal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal()">&times;</span>
+            <h2 id="modal-title">Título do Livro</h2>
+            <p id="modal-author">Autor</p>
+            <hr style="border: 0; border-top: 1px solid #eee;">
+            <p id="modal-description" class="modal-desc">Descrição completa aqui...</p>
+            <div id="modal-actions">
+                </div>
+        </div>
+    </div>
+
+    <footer>
+        Desenvolvido para aulas de Informática para Internet
+    </footer>
+
+    <script>
+        // --- CONFIGURAÇÃO ---
+        const WHATSAPP_NUMBER = "5531972056564"; // Seu número
+        
+        // --- DADOS (Simulando um banco de dados) ---
+        // Você pode adicionar mais livros aqui facilmente
+        const books = [
+            {
+                id: 1,
+                title: "Lógica de Programação",
+                author: "André Luiz",
+                code: "LOG-001",
+                cover: "./imagens/logicaprog_vendas.png", // Link de exemplo
+                description: "O passo inicial para quem quer programar. Aborda algoritmos, fluxogramas e pseudocódigo de forma didática."
+            },
+            {
+                id: 2,
+                title: "HTML5 e CSS3",
+                author: "Maurício Samy",
+                code: "WEB-002",
+                cover: "./imagens/HTML5CSS3.jpg",
+                description: "Guia completo para desenvolvimento front-end moderno. Aprenda a estruturar e estilizar páginas web responsivas."
+            },
+            {
+                id: 3,
+                title: "JavaScript: O Guia Definitivo",
+                author: "David Flanagan",
+                code: "JS-003",
+                cover: "./imagens/javascript.jpg",
+                description: "Referência completa para programadores, cobrindo desde o básico até as APIs mais complexas da linguagem."
+            },
+            {
+                id: 4,
+                title: "Clean Code",
+                author: "Robert C. Martin",
+                code: "ENG-004",
+                cover: "https://m.media-amazon.com/images/I/41zoxjP9lcL._SY445_SX342_.jpg",
+                description: "Habilidades práticas do desenvolvimento ágil de software. Aprenda a escrever código limpo e sustentável."
+            },
+            {
+                id: 5,
+                title: "Redes de Computadores",
+                author: "Tanenbaum",
+                code: "RED-005",
+                cover: "./imagens/Redesdecomputadores.jpg",
+                description: "A bíblia das redes. Camadas OSI, protocolos TCP/IP e segurança de redes."
+            }
+        ];
+
+        // --- LÓGICA DO APP ---
+
+        const gridElement = document.getElementById('book-grid');
+        const searchInput = document.getElementById('search-input');
+        const modal = document.getElementById('modal');
+
+        // Função para gerar o link do WhatsApp
+        function getWhatsappLink(book) {
+            const msg = `Olá! Gostaria de saber se o livro *${book.title}* (Cód: ${book.code}) está disponível para retirada?`;
+            return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
+        }
+
+        // Função para gerar uma capa SVG simples como data URL (garante que sempre haja imagem)
+        function generateCoverDataUrl(book) {
+            const width = 600;
+            const height = 800;
+            const bg = '%2300529b'; // cor de fundo (hex sem # deve ser codificado)
+            const title = encodeURIComponent(book.title);
+            const author = encodeURIComponent(book.author);
+            const svg = `<?xml version="1.0" encoding="UTF-8"?>` +
+                `<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}' viewBox='0 0 ${width} ${height}'>` +
+                `<rect width='100%' height='100%' fill='${bg}'/>` +
+                `<g fill='#ffffff' font-family='Segoe UI, Tahoma, Geneva, Verdana, sans-serif'>` +
+                `<text x='50%' y='45%' font-size='30' text-anchor='middle' font-weight='700'>${title}</text>` +
+                `<text x='50%' y='55%' font-size='20' text-anchor='middle' font-weight='400'>${author}</text>` +
+                `</g>` +
+                `</svg>`;
+            return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+        }
+
+        // Função principal de renderização
+        function renderBooks(filterText = "") {
+            gridElement.innerHTML = ""; // Limpa o grid
+
+            const filteredBooks = books.filter(book => 
+                book.title.toLowerCase().includes(filterText.toLowerCase()) || 
+                book.author.toLowerCase().includes(filterText.toLowerCase())
+            );
+
+            if (filteredBooks.length === 0) {
+                gridElement.innerHTML = "<p style='text-align:center; width:100%; color:#666;'>Nenhum livro encontrado.</p>";
+                return;
+            }
+
+            filteredBooks.forEach(book => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                
+                // Usamos uma imagem padrão se o link quebrar ou não existir
+                const imageSrc = (book.cover && book.cover.trim() !== '') ? book.cover : generateCoverDataUrl(book);
+
+                card.innerHTML = `
+                    <div class="card-img-wrapper">
+                        <img src="${imageSrc}" alt="${book.title}" class="card-img" onerror="this.onerror=null;this.src='${generateCoverDataUrl({title: 'Sem Capa', author: ''})}';">
+                        <div class="cover-caption">
+                            <span class="title">${book.title}</span>
+                            <span class="author">${book.author}</span>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <h3 class="card-title">${book.title}</h3>
+                        <p class="card-author">${book.author}</p>
+                        
+                        <div class="btn-group">
+                            <button class="btn btn-info" onclick="openModal(${book.id})">Mais Detalhes</button>
+                            <a href="${getWhatsappLink(book)}" target="_blank" class="btn btn-zap">
+                                📱 Verificar Disponibilidade
+                            </a>
+                        </div>
+                    </div>
+                `;
+                gridElement.appendChild(card);
+            });
+        }
+
+        // --- CONTROLE DO MODAL ---
+
+        function openModal(id) {
+            const book = books.find(b => b.id === id);
+            if (!book) return;
+
+            document.getElementById('modal-title').innerText = book.title;
+            document.getElementById('modal-author').innerText = `Autor: ${book.author} | Cód: ${book.code}`;
+            document.getElementById('modal-description').innerText = book.description;
+            
+            // Botão do Zap dentro do modal também
+            const actionContainer = document.getElementById('modal-actions');
+            actionContainer.innerHTML = `
+                <a href="${getWhatsappLink(book)}" target="_blank" class="btn btn-zap" style="margin-top:15px;">
+                    Solicitar Reserva no WhatsApp
+                </a>
+            `;
+
+            modal.style.display = 'flex';
+        }
+
+        function closeModal() {
+            modal.style.display = 'none';
+        }
+
+        // Fechar modal clicando fora
+        window.onclick = function(event) {
+            if (event.target == modal) {
+                closeModal();
+            }
+        }
+
+        // --- EVENTOS ---
+        
+        // Pesquisa em tempo real
+        searchInput.addEventListener('input', (e) => {
+            renderBooks(e.target.value);
+        });
+
+        // Inicializar
+        renderBooks();
+
+    </script>
+</body>
+</html>
